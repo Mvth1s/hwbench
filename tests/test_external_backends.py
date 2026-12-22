@@ -328,3 +328,17 @@ def test_runner_records_tool_version_and_presentation(fake_tools) -> None:
     assert result.backend_id.presentation == "immediate-requested"
     assert BenchWarning.VSYNC_UNVERIFIED in result.warnings
     assert result.environment["renderer"] == "AMD Radeon RX 9070 XT (RADV GFX1201)"
+
+
+@pytest.mark.parametrize(
+    ("parse", "text"),
+    [
+        (sysbench.parse_events_per_second, "events per second: 0.00"),
+        (sysbench.parse_mib_per_second, "0.00 MiB transferred (0.00 MiB/sec)"),
+        (glmark2.parse_output, "glmark2 Score: 0"),
+        (vkmark.parse_output, "vkmark Score: 0"),
+    ],
+)
+def test_a_zero_score_is_an_error(parse, text) -> None:
+    with pytest.raises(_run.ToolError, match="nul"):
+        parse(text)

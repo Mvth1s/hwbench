@@ -553,6 +553,13 @@ def bench(
         _print_report(console, write_report(session, report_dir or reports_dir(), datetime.now()))
 
 
+def _require_output_folder(output: Path) -> None:
+    """Refuse un dossier de sortie absent avant les mesures, qui durent plusieurs minutes."""
+    if not output.parent.is_dir():
+        typer.echo(f"Erreur : le dossier {output.parent} n'existe pas.", err=True)
+        raise typer.Exit(code=2)
+
+
 @app.command()
 def export(
     output: Annotated[
@@ -581,6 +588,7 @@ def export(
 
     L'export contient les composants (sans aucun identifiant), les résultats et les scores.
     """
+    _require_output_folder(output)
     console = Console()
     settings = _settings(
         runs,
@@ -667,6 +675,7 @@ def reference(
     Exige secteur, profil d'énergie « performance » et warm-up stabilisé ; sinon refuse
     d'écrire le fichier, sauf --force (noté dans le fichier).
     """
+    _require_output_folder(output)
     console = Console()
     initial = capture_state()
     before = state_issues(initial)
