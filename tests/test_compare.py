@@ -202,6 +202,23 @@ def test_other_gpu_other_driver_is_expected_not_flagged() -> None:
     assert compare([export(desktop), export(laptop), export(nvidia)]).warnings == []
 
 
+def test_zlib_ng_on_one_side_is_flagged() -> None:
+    def native(version: str) -> MachineExport:
+        env = {"zlib": version}
+        return export(
+            [
+                replace(r, environment=env) if r.name == "native-cpu-single" else r
+                for r in machine(1.0)
+            ]
+        )
+
+    (notice,) = compare([native("1.3.2"), native("1.3.1.zlib-ng")]).warnings
+    assert notice.code is CompareWarning.ZLIB_DIFFERS
+    assert notice.values == ["1.3.2", "1.3.1.zlib-ng"]
+    assert "zlib-ng" in notice_message(notice)
+    assert compare([native("1.3.1"), native("1.3.2")]).warnings == []
+
+
 def test_only_files_sharing_the_gpu_are_listed() -> None:
     c = compare(
         [

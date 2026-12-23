@@ -36,6 +36,10 @@ def test_brands() -> None:
     )
     assert gpu_brand(replace(ex, snapshot=ati)) == "AMD"
     assert gpu_brand(replace(ex, snapshot=replace(ex.snapshot, gpu=GpuData()))) is None
+    # portable à deux cartes : la marque de la carte mesurée, pas de l'autre
+    cards = [PciGpu("Intel Corporation", "Iris Xe"), PciGpu("NVIDIA Corporation", "AD104")]
+    hybrid = replace(ex.snapshot, gpu=replace(ex.snapshot.gpu, pci_devices=cards))
+    assert gpu_brand(replace(ex, snapshot=hybrid)) == "Intel"
 
 
 def test_cv_max_ignores_zero_values() -> None:

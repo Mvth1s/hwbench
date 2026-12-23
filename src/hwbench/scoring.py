@@ -11,6 +11,8 @@ Règles :
 - mémoire : seul le natif compte (single et multi, moyenne géométrique), sysbench pour
   information ; disque : fio. Ces deux catégories sont notées si la référence contient leurs
   benchs, sinon elles restent en valeurs brutes ; elles ne comptent jamais dans le combiné ;
+- glmark2 et vkmark doivent avoir mesuré la même carte (portable à deux GPU), sinon la catégorie
+  est « non comparable » (GPUS_DIFFER) ;
 - un backend officiel de la référence qui manque (vkmark en échec, absent ou sans Vulkan
   fonctionnel) rend la catégorie « incomplète » (BACKENDS_INCOMPLETE), sans points ;
 - combiné : moyenne géométrique pondérée des catégories CPU et GPU (COMBINED_CATEGORIES). Sans
@@ -21,6 +23,7 @@ Règles :
 import hashlib
 import json
 import math
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -38,6 +41,7 @@ from hwbench.results import (
     driver_key,
     gpu_key,
     identity_tool_version,
+    zlib_family,
 )
 
 REFERENCE_POINTS = 1000.0
@@ -58,6 +62,7 @@ class ScoreIssue(StrEnum):
     BACKENDS_DIFFER = "backends_differ"  # composition de la catégorie ≠ référence
     # une partie seulement des backends de la référence, tous comparables (vkmark en échec)
     BACKENDS_INCOMPLETE = "backends_incomplete"
+    GPUS_DIFFER = "gpus_differ"  # glmark2 et vkmark ont mesuré deux cartes différentes
     CATEGORY_NOT_COMPARABLE = "category_not_comparable"  # combiné : une catégorie ne l'est pas
     CPU_NOT_MEASURED = "cpu_not_measured"  # combiné : single ou multi manquant
 
@@ -81,6 +86,7 @@ class ReferenceEntry:
     # et modèle du disque mesuré (fio)
     tool_version: str | None = None
     device: str | None = None
+    zlib: str | None = None  # bibliothèque du CPU natif : information, hors BackendId
 
 
 @dataclass(frozen=True)
@@ -134,6 +140,14 @@ class BackendScore:
     reference_tool_version: str | None = None
     device: str | None = None
     reference_device: str | None = None
+    zlib: str | None = None
+    reference_zlib: str | None = None
+
+    @property
+    def zlib_differs(self) -> bool:
+        """zlib-ng d'un seul côté : une partie de l'écart vient de la bibliothèque (⚠)."""
+        ours, theirs = zlib_family(self.zlib), zlib_family(self.reference_zlib)
+        return ours is not None and theirs is not None and ours != theirs
 
     @property
     def same_device(self) -> bool:
@@ -254,6 +268,7 @@ def reference_from_dict(payload: Mapping[str, Any]) -> Reference:
                 gpu=(b.get("environment") or {}).get("renderer"),
                 tool_version=b.get("tool_version"),
                 device=(b.get("environment") or {}).get("device"),
+                zlib=(b.get("environment") or {}).get("zlib"),
             )
             for b in payload["benchmarks"]
         ]
@@ -302,6 +317,8 @@ class _Context(TypedDict, total=False):
     reference_tool_version: str | None
     device: str | None
     reference_device: str | None
+    zlib: str | None
+    reference_zlib: str | None
 
 
 def normalize(result: Result, reference: Reference) -> BackendScore:
@@ -317,6 +334,8 @@ def normalize(result: Result, reference: Reference) -> BackendScore:
         "reference_gpu": entry.gpu,
         "tool_version": result.tool_version,
         "reference_tool_version": entry.tool_version,
+        "zlib": result.environment.get("zlib"),
+        "reference_zlib": entry.zlib,
     }
     if ours.name in TOOL_VERSION_NOT_IN_IDENTITY:
         drivers |= {
@@ -344,6 +363,14 @@ def _geometric_mean(values: Iterable[float], weights: Iterable[float] | None = N
     return math.exp(sum(w * math.log(v) for v, w in zip(values, weights, strict=True)) / total)
 
 
+# Un même GPU selon l'outil : Mesa préfixe le nom d'Intel, zink enveloppe celui de Vulkan
+_GL_PREFIX_RE = re.compile(r"^(?:mesa |zink vulkan [\d.]+\()")
+
+
+def _gpus(scored: Iterable[BackendScore]) -> set[str]:
+    return {_GL_PREFIX_RE.sub("", key) for s in scored if (key := gpu_key(s.gpu)) is not None}
+
+
 def _category_score(
     category: Category, scored: list[BackendScore], reference: Reference
 ) -> CategoryScore | None:
@@ -361,6 +388,8 @@ def _category_score(
         blocking = ScoreIssue.BACKENDS_INCOMPLETE
     elif blocking is None and sorted(b.name for b in ours) != sorted(b.name for b in theirs):
         blocking = ScoreIssue.BACKENDS_DIFFER
+    elif blocking is None and category is Category.GPU and len(_gpus(official)) > 1:
+        blocking = ScoreIssue.GPUS_DIFFER
     if blocking is not None:
         return CategoryScore(category, None, ours, theirs, blocking)
     points = _geometric_mean(s.points for s in official if s.points is not None)

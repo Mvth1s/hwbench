@@ -79,7 +79,8 @@
     </table>
   </div>
   <p class="hw-mono-note hw-right">{{ m.ideal | replace("{workers}", cpu.workers) }}</p>
-</section>
+{% if cpu.note %}  <p class="hw-mono-note hw-right">{{ cpu.note }}</p>
+{% endif %}</section>
 {% endif %}
 
 {% if gpu %}

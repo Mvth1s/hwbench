@@ -21,6 +21,7 @@ from hwbench.results import (
     disk_key,
     driver_key,
     gpu_key,
+    zlib_family,
 )
 from hwbench.scoring import CategoryScore, CombinedScore, ScoreIssue
 
@@ -43,6 +44,8 @@ class CompareWarning(StrEnum):
     FORCED_REFERENCE = "forced_reference"
     # information : le pilote n'est pas dans BackendId, l'écart reste calculé
     DRIVER_DIFFERS = "driver_differs"
+    # zlib-ng sur une partie des machines seulement (CPU natif)
+    ZLIB_DIFFERS = "zlib_differs"
     # même règle pour la version d'un outil hors identité (fio) : signalée sur un même disque
     TOOL_VERSION_DIFFERS = "tool_version_differs"
     # disques différents : versions citées pour information, sans avertissement
@@ -76,6 +79,7 @@ class BenchRow:
     # version de l'outil et modèle du disque par fichier (benchs hors identité d'outil : fio)
     tool_versions: list[str | None] = field(default_factory=list)
     devices: list[str | None] = field(default_factory=list)
+    zlibs: list[str | None] = field(default_factory=list)  # version de zlib (CPU natif)
     detail: str | None = None  # sous-mesure d'un bench (disque : seq_read…), ligne d'information
 
 
@@ -135,6 +139,7 @@ def _bench_rows(exports: list[MachineExport]) -> list[BenchRow]:
                 [r.environment.get("renderer") if r else None for r in results],
                 [r.tool_version if r else None for r in results],
                 [r.environment.get("device") if r else None for r in results],
+                [r.environment.get("zlib") if r else None for r in results],
             )
         )
         # disque : débits et IOPS de chaque test, sous l'indice (mêmes règles d'identité)
@@ -248,6 +253,12 @@ def _driver_notices(row: BenchRow) -> list[Notice]:
     return notices
 
 
+def _zlib_notices(row: BenchRow) -> list[Notice]:
+    if len({zlib_family(v) for v in row.zlibs if v is not None}) < 2:
+        return []
+    return [Notice(CompareWarning.ZLIB_DIFFERS, row.name, row.zlibs)]
+
+
 def _tool_notices(row: BenchRow) -> list[Notice]:
     """Versions différentes d'un outil hors identité (fio), même règle que le pilote : un
     avertissement entre fichiers mesurés sur le même modèle de disque, une information entre
@@ -298,7 +309,8 @@ def _warnings(exports: list[MachineExport], benches: list[BenchRow]) -> list[Not
         if row.detail is None and len({i for i in row.identities if i is not None}) > 1
     ]
     for row in benches:
-        warnings += _driver_notices(row) + _tool_notices(row) + _build_notices(row)
+        warnings += _driver_notices(row) + _zlib_notices(row)
+        warnings += _tool_notices(row) + _build_notices(row)
     digests = {e.reference.digest for e in exports if e.reference is not None}
     if len(digests) > 1:
         warnings.append(Notice(CompareWarning.REFERENCE_DIFFERS, ""))

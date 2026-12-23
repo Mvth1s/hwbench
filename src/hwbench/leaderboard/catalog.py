@@ -1048,6 +1048,10 @@ FR: dict[str, Any] = {
         "single": "Single",
         "multi": "Multi ({workers})",
         "gain": "Gain multi / single",
+        "zlib_note": (
+            "zlib {ours} ici, {theirs} sur la référence : une partie de l'écart de ce sous-test "
+            "peut venir de cette bibliothèque."
+        ),
         "ideal": "┆ gain idéal = {workers}× (un processus par thread logique)",
         "gpu_h": "GPU · fps par scène",
         "gpu_p": (

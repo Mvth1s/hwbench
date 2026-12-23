@@ -243,10 +243,16 @@ def machine_context(
                     "frac": f"{min(1.0, max(0.003, gain / workers)):.4f}",
                 }
             )
+        native = backend_points["native-cpu-single"]
         ctx["cpu"] = {
             "workers": workers,
             "scaling": f"{grouped(multi.value / single.value, 1)}×",
             "rows": rows,
+            "note": t["zlib_note"]
+            .replace("{ours}", native.zlib or "")
+            .replace("{theirs}", native.reference_zlib or "")
+            if native.zlib_differs
+            else "",
         }
 
     # --- GPU : scènes ---

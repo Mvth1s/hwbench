@@ -369,6 +369,49 @@ def test_other_gpu_driver_is_neutral_information() -> None:
     assert score.driver_info
 
 
+@pytest.mark.parametrize(
+    ("gl", "vulkan", "issue"),
+    [
+        (IRIS_GL, "NVIDIA GeForce RTX 3060", ScoreIssue.GPUS_DIFFER),  # portable à deux cartes
+        (IRIS_GL, "Intel(R) Iris(R) Xe Graphics (TGL GT2)", None),
+        (RX9070_GL, "AMD Radeon RX 9070 XT (RADV GFX1201)", None),
+        ("zink Vulkan 1.4(NVIDIA GeForce RTX 3060 (NVK GA106))", "NVIDIA GeForce RTX 3060", None),
+        (IRIS_GL, None, None),
+    ],
+)
+def test_gpu_score_needs_a_single_card(gl, vulkan, issue) -> None:
+    cards = {"glmark2": gl, "vkmark": vulkan}
+    results = [
+        replace(r, environment={"renderer": card}) if (card := cards.get(r.name)) else r
+        for r in machine(1.0)
+    ]
+    scores = score_results(results, REFERENCE)
+    gpu = next(c for c in scores.categories if c.category is Category.GPU)
+    assert gpu.issue is issue
+    assert (gpu.points is None) is (issue is not None)
+    assert ("deux cartes graphiques" in _panel(scores)) is (issue is not None)
+
+
+@pytest.mark.parametrize(
+    ("ours", "theirs", "flagged"),
+    [
+        ("1.3.1.zlib-ng", "1.3.2", True),
+        ("1.3.2", "1.3.1.zlib-ng", True),
+        ("1.3.1", "1.3.2", False),
+        (None, "1.3.2", False),
+    ],
+)
+def test_zlib_ng_on_one_side_is_flagged(ours, theirs, flagged) -> None:
+    def single(version: str | None) -> list[Result]:
+        env = {"zlib": version} if version else {}
+        return [make_result("native-cpu-single", 100.0, environment=env)]
+
+    reference = reference_from_dict(build_reference(single(theirs), snapshot(), []))
+    scores = score_results(single(ours), reference)
+    assert scores.backends[0].points == pytest.approx(1000)  # signalé, toujours noté
+    assert ("⚠ native-cpu-single : zlib" in _panel(scores)) is flagged
+
+
 def _panel(scores) -> str:
     console = Console(width=200, record=True)
     console.print(render_scores(scores))

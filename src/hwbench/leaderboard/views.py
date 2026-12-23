@@ -74,14 +74,13 @@ def gpu_label(export: MachineExport) -> str | None:
 
 def gpu_brand(export: MachineExport) -> str | None:
     gpu = export.snapshot.gpu
-    sources = [p.vendor for p in gpu.pci_devices] + [gpu_label(export)]
+    # la carte mesurée d'abord : un portable en a souvent deux
+    sources = [gpu_label(export), *(p.vendor for p in gpu.pci_devices)]
     texts = [s for s in sources if s]
     if not texts:
         return None
-    for needle, brand in GPU_VENDORS:
-        if any(needle in text for text in texts):
-            return brand
-    return "other"
+    found = (brand for text in texts for needle, brand in GPU_VENDORS if needle in text)
+    return next(found, "other")
 
 
 def cv_percent(result: Result) -> float | None:
