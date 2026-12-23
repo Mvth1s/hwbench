@@ -16,6 +16,7 @@ from hwbench.labels import CATEGORY_LABELS
 from hwbench.results import Category
 
 GITHUB = "https://github.com/Mvth1s/hwbench"
+SITE_URL = "https://mvth1s.github.io/hwbench/"
 GITHUB_PRIVACY = (
     "https://docs.github.com/fr/site-policy/privacy-policies/github-general-privacy-statement"
 )
@@ -40,6 +41,29 @@ FR: dict[str, Any] = {
         "title_suffix": "hwbench",
         "description": "Classement des performances de PC sous Linux, mesurées avec hwbench.",
         "skip": "Aller au contenu",
+    },
+    # une description par page (moteurs de recherche) ; {title} : titre de la page
+    "descriptions": {
+        "classement": "{title} : PC sous Linux mesurés avec hwbench, points et composants.",
+        "comparaison": (
+            "Comparer côte à côte les scores CPU, GPU, mémoire et disque de PC sous Linux, "
+            "mesurés avec hwbench."
+        ),
+        "methodologie": (
+            "Comment hwbench mesure et note un PC sous Linux : tests utilisés, machine de "
+            "référence, calcul des points et fiabilité."
+        ),
+        "soumettre": (
+            "Ajouter son PC sous Linux au classement hwbench : lancer les tests, vérifier le "
+            "fichier, l'envoyer sur GitHub."
+        ),
+        "mentions": (
+            "Mentions légales, confidentialité, accessibilité et cookies du site hwbench."
+        ),
+        "machine": (
+            "{title} : scores CPU et GPU, détail des tests et fiabilité, mesurés sous Linux avec "
+            "hwbench."
+        ),
     },
     "preview": {
         "title_prefix": "Preview · ",
@@ -1048,6 +1072,10 @@ FR: dict[str, Any] = {
         "single": "Single",
         "multi": "Multi ({workers})",
         "gain": "Gain multi / single",
+        "zlib_note": (
+            "zlib {ours} ici, {theirs} sur la référence : une partie de l'écart de ce sous-test "
+            "peut venir de cette bibliothèque."
+        ),
         "ideal": "┆ gain idéal = {workers}× (un processus par thread logique)",
         "gpu_h": "GPU · fps par scène",
         "gpu_p": (

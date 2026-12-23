@@ -81,6 +81,13 @@ def gpu_name(renderer: str | None) -> str | None:
     return name or None
 
 
+def zlib_family(version: str | None) -> str | None:
+    """« zlib-ng » ou « zlib » : à processeur égal, zlib-ng compresse nettement plus vite."""
+    if version is None:
+        return None
+    return "zlib-ng" if "zlib-ng" in version else "zlib"
+
+
 def disk_key(model: str | None) -> str | None:
     """Clé de comparaison d'un disque : modèle (lsblk) en minuscules, espaces normalisées."""
     key = " ".join(model.split()).lower() if model else ""

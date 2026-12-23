@@ -354,6 +354,10 @@ paquet est ignorée : « Mesa 26.2.4-arch1.1 », « Mesa 26.2.4-arch1.2 » et «
 (Fedora) sont le même pilote. Le GPU est reconnu par son nom, sans les détails du renderer qui
 changent avec le noyau.
 
+La bibliothèque **zlib** du CPU natif suit la même règle : zlib-ng (Fedora) compresse plus vite que
+zlib (Arch) à processeur égal. Un avertissement apparaît quand une seule des deux machines
+l'utilise.
+
 La version de **fio** suit la même règle : elle est relevée et affichée, mais ne fait pas
 partie de l'identité du bench disque. Le protocole fixe toutes ses options (`libaio`,
 `direct=1`, taille de bloc, profondeur de file, durée), dont le comportement n'a pas changé de

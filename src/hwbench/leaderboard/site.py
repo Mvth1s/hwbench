@@ -35,6 +35,7 @@ from hwbench.leaderboard import charts, pages
 from hwbench.leaderboard.catalog import (
     FR,
     GITHUB,
+    SITE_URL,
     category_label,
     machines,
     unranked_machines,
@@ -112,10 +113,13 @@ def _common(
     generated: datetime,
     preview: bool,
     reference: Reference,
+    path: str | None = None,
 ) -> dict[str, Any]:
     """Contexte commun à toutes les pages (layout, en-tête, pied de page). `root` : chemin vers
-    la racine du site, relatif (« », « ../ ») ou absolu (404 : base de l'URL)."""
+    la racine du site, relatif (« », « ../ ») ou absolu (404 : base de l'URL). `path` : adresse de
+    la page dans le site, si elle n'est pas dans PAGE_HREFS."""
     t = FR
+    path = path or PAGE_HREFS.get(page_key)
     links = {key: _href(key, root) for key in PAGE_HREFS}
     nav = [
         {"key": key, "href": href, "label": t["header"]["nav"][key]}
@@ -158,6 +162,10 @@ def _common(
         "t": t,
         "page": page_key,
         "title": title,
+        "description": t["descriptions"]
+        .get(page_key, t["site"]["description"])
+        .replace("{title}", title),
+        "canonical": None if path is None else SITE_URL + path.removesuffix("index.html"),
         "root": root,
         "assets": root + "assets/",
         "preview": preview,
@@ -231,7 +239,7 @@ def classement_context(
     c = FR["classement"]
     label = category_label(key)
     title = c["title"].replace("{category}", label)
-    ctx = _common("classement", title, "", generated, preview, reference)
+    ctx = _common("classement", title, "", generated, preview, reference, PAGE_FILES[key])
     ctx["tip_keys"] = ["points", "geomean", "cv", "fio", "iops"]
     table = ranked(views, key)
     scores = [s for _, v in table if (s := v.points[key]) is not None]
@@ -484,7 +492,8 @@ def render_machine(
 ) -> str:
     """Page machine (design Machine.dc.html) : points recalculés contre la référence du paquet,
     fiabilité jugée avec les seuils par défaut, sans recommandations."""
-    ctx = _common("machine", view.name, "../", generated, preview, reference)
+    path = f"machines/{view.slug}.html"
+    ctx = _common("machine", view.name, "../", generated, preview, reference, path)
     ctx["tip_keys"] = [
         "geomean",
         "points",

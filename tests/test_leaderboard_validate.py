@@ -10,11 +10,12 @@ from hwbench.export import to_dict
 from hwbench.leaderboard import __main__ as cli
 from hwbench.leaderboard.validate import (
     MAX_BYTES,
+    MAX_POINTS,
     current_versions,
     stale_reference,
     validate_file,
 )
-from hwbench.scoring import reference_from_dict
+from hwbench.scoring import REFERENCE_POINTS, reference_from_dict
 
 
 def submit(tmp_path, data, name: str = "mon-desktop.json"):
@@ -64,6 +65,37 @@ def test_identifier_key_is_refused(tmp_path) -> None:
     data = good_payload()
     data["snapshot"]["board"]["serial"] = "ABC123"
     assert "snapshot.board.serial : champ d'identifiant interdit" in problems(tmp_path, data)
+
+
+@pytest.mark.parametrize("value", [0, -1.0, 1e300, 5e-324])
+def test_absurd_value_is_refused(tmp_path, value: float) -> None:
+    data = good_payload()
+    data["results"][0]["value"] = value
+    assert any(p.startswith("native-cpu-single : ") for p in problems(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    "change", [{"stdev": -1.0}, {"runs": [1.0, -1.0]}, {"burst": -1.0}, {"details": {"zlib": -1.0}}]
+)
+def test_negative_measure_is_refused(tmp_path, change: dict) -> None:
+    data = good_payload()
+    data["results"][0] |= change
+    assert "native-cpu-single : mesure négative ou non finie" in problems(tmp_path, data)
+
+
+@pytest.mark.parametrize("number", ["1e999", "1" + "0" * 400])
+def test_number_out_of_range_is_refused(tmp_path, number: str) -> None:
+    data = good_payload()
+    data["results"][0]["value"] = "ICI"
+    found = problems(tmp_path, json.dumps(data).replace('"ICI"', number))
+    assert len(found) == 1 and "nombre hors limites" in found[0]
+
+
+def test_points_limit_is_inclusive(tmp_path) -> None:
+    limit = MAX_POINTS / REFERENCE_POINTS
+    assert problems(tmp_path, to_dict(export(machine(limit)))) == []
+    found = problems(tmp_path, to_dict(export(machine(limit * 1.001))))
+    assert found and all("points, hors limites" in p for p in found)
 
 
 def test_unknown_schema(tmp_path) -> None:

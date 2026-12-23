@@ -138,6 +138,12 @@ def notice_message(notice: Notice, labels: list[str] | None = None) -> str:
                 f"{notice.subject} : même GPU, pilotes différents ({drivers}). Écart calculé "
                 "quand même ; une partie peut venir du pilote."
             )
+        case CompareWarning.ZLIB_DIFFERS:
+            return (
+                f"{notice.subject} : zlib-ng sur une partie des machines "
+                f"({_per_file(notice, labels)}). Écart calculé quand même ; une partie peut venir "
+                "de cette bibliothèque."
+            )
         case CompareWarning.TOOL_VERSION_DIFFERS:
             return (
                 f"{notice.subject} : même disque, versions de l'outil différentes "

@@ -17,6 +17,7 @@ ISSUE_LABELS = {
     ),
     ScoreIssue.BACKENDS_DIFFER: "backends différents de la référence",
     ScoreIssue.BACKENDS_INCOMPLETE: "backends de la référence non mesurés",
+    ScoreIssue.GPUS_DIFFER: "les outils ont mesuré deux cartes graphiques différentes",
     ScoreIssue.CATEGORY_NOT_COMPARABLE: "une catégorie n'est pas comparable",
     ScoreIssue.CPU_NOT_MEASURED: "CPU single-core et multi-core requis",
 }
@@ -132,6 +133,14 @@ def tool_notice(s: BackendScore) -> str:
     )
 
 
+def zlib_notice(s: BackendScore) -> str:
+    """zlib-ng ici ou sur la référence, mais pas des deux côtés : avertissement, jamais bloquant."""
+    return (
+        f"⚠ {s.backend.name} : zlib {s.zlib} (référence : {s.reference_zlib}). Score calculé "
+        "quand même ; une partie de l'écart peut venir de cette bibliothèque."
+    )
+
+
 def tool_info(s: BackendScore) -> str:
     """Autre disque que la référence : la version de l'outil est une simple information."""
     reference = s.reference_tool_version
@@ -188,6 +197,8 @@ def render_scores(scores: Scores) -> Panel:
             parts.append(
                 Text(driver_info(s.backend.name, s.driver, s.reference_driver), style="dim")
             )
+        if s.zlib_differs:
+            parts.append(Text(zlib_notice(s), style="yellow"))
         if s.tool_differs:
             parts.append(Text(tool_notice(s), style="yellow"))
         elif s.tool_info:
