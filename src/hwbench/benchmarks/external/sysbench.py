@@ -31,15 +31,15 @@ def parse_version(text: str) -> str | None:
 
 def parse_events_per_second(text: str) -> float:
     match = _EPS_RE.search(text)
-    if not match:
-        raise _run.ToolError("sysbench : « events per second » introuvable dans la sortie")
+    if not match or float(match.group(1)) <= 0:
+        raise _run.ToolError("sysbench : « events per second » introuvable ou nul dans la sortie")
     return float(match.group(1))
 
 
 def parse_mib_per_second(text: str) -> float:
     match = _MIB_PER_SEC_RE.search(text)
-    if not match:
-        raise _run.ToolError("sysbench : « MiB/sec » introuvable dans la sortie")
+    if not match or float(match.group(1)) <= 0:
+        raise _run.ToolError("sysbench : « MiB/sec » introuvable ou nul dans la sortie")
     return float(match.group(1))
 
 

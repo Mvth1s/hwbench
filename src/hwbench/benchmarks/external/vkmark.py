@@ -56,8 +56,8 @@ def _int(value: str | None, base: int = 10) -> int | None:
 
 def parse_output(text: str) -> VkmarkOutput:
     score = _SCORE_RE.search(text)
-    if not score:
-        raise _run.ToolError("vkmark : « vkmark Score » introuvable dans la sortie")
+    if not score or float(score.group(1)) <= 0:
+        raise _run.ToolError("vkmark : « vkmark Score » introuvable ou nul dans la sortie")
     header = dict(_HEADER_RE.findall(text))
     version = _VERSION_RE.search(text)
     return VkmarkOutput(

@@ -47,8 +47,8 @@ class Glmark2Output:
 
 def parse_output(text: str) -> Glmark2Output:
     score = _SCORE_RE.search(text)
-    if not score:
-        raise _run.ToolError("glmark2 : « glmark2 Score » introuvable dans la sortie")
+    if not score or float(score.group(1)) <= 0:
+        raise _run.ToolError("glmark2 : « glmark2 Score » introuvable ou nul dans la sortie")
     header = dict(_HEADER_RE.findall(text))
     version = _VERSION_RE.search(text)
     return Glmark2Output(

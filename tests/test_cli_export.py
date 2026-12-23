@@ -1,5 +1,6 @@
 """`hwbench export` : benchs (simulés) + écriture d'un export relisible."""
 
+import pytest
 from test_cli_reference import fake_runs  # noqa: F401 (fixture)
 from test_scoring import REFERENCE
 from typer.testing import CliRunner
@@ -58,3 +59,15 @@ def test_export_records_the_settings(fake_runs, monkeypatch, tmp_path) -> None: 
     settings = load_export(out).settings
     assert settings is not None
     assert (settings.runs, settings.hot_start_c, settings.reliable_cv_percent) == (4, 65.0, 0.5)
+
+
+@pytest.mark.parametrize("command", ["export", "reference"])
+def test_missing_output_folder_is_refused_before_measuring(command, monkeypatch, tmp_path) -> None:
+    def never(*args, **kwargs):
+        pytest.fail("les mesures ont été lancées")
+
+    monkeypatch.setattr(cli, "_bench_session", never)
+    monkeypatch.setattr(cli, "capture_state", never)
+    result = runner.invoke(cli.app, [command, "-o", str(tmp_path / "absent" / "machine.json")])
+    assert result.exit_code == 2, result.output
+    assert "dossier" in result.output
