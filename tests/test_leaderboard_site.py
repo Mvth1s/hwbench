@@ -12,7 +12,7 @@ from test_scoring import REFERENCE, machine, snapshot
 
 from hwbench.export import build_export, to_dict, write_export
 from hwbench.leaderboard import __main__ as cli
-from hwbench.leaderboard.catalog import FR
+from hwbench.leaderboard.catalog import FR, SITE_URL
 from hwbench.leaderboard.site import (
     ENV,
     build_site,
@@ -22,9 +22,10 @@ from hwbench.leaderboard.site import (
     settings_note,
 )
 from hwbench.models import Battery, PowerData
-from hwbench.results import Category
+from hwbench.reference import build_reference
+from hwbench.results import Category, Result
 from hwbench.runner import RunSettings
-from hwbench.scoring import score_results
+from hwbench.scoring import reference_from_dict, score_results
 
 NOW = datetime(2026, 10, 5, 12, 0, tzinfo=UTC)
 EVIL = '<script>alert("x")</script> & <img src=x onerror=alert(1)>'
@@ -40,6 +41,7 @@ EXTERNAL_OK = (
     "https://docs.kernel.org/admin-guide/pm/",
     "https://github.com/glmark2/glmark2",
     "https://github.com/vkmark/vkmark",
+    "https://mvth1s.github.io/hwbench/",  # adresse canonique
 )
 
 
@@ -995,6 +997,48 @@ def test_legal_page(tmp_path) -> None:
     # liens du pied de page vers les ancres
     index = (tmp_path / "_site" / "index.html").read_text()
     assert 'href="mentions-legales.html#confidentialite"' in index
+
+
+def test_each_page_has_its_description_and_canonical_url(tmp_path) -> None:
+    def head(out: Path) -> dict[str, tuple[str, list[str]]]:
+        found = {}
+        for page in html_pages(out):
+            html = page.read_text(encoding="utf-8")
+            (description,) = re.findall(r'<meta name="description" content="([^"]+)">', html)
+            canonical = re.findall(r'<link rel="canonical" href="([^"]+)">', html)
+            found[page.relative_to(out).as_posix()] = (description, canonical)
+        return found
+
+    out = site(tmp_path)
+    pages = head(out)
+    assert len({description for description, _ in pages.values()}) == len(pages)
+    assert pages["index.html"][1] == [SITE_URL]
+    assert pages["404.html"][1] == []
+    for path, (_, canonical) in pages.items():
+        if path not in ("index.html", "404.html"):
+            assert canonical == [SITE_URL + path]
+    build_site(tmp_path / "results", tmp_path / "preview", REFERENCE, generated=NOW, preview=True)
+    assert all(canonical == [] for _, canonical in head(tmp_path / "preview").values())
+
+
+def test_machine_page_flags_zlib_ng(tmp_path) -> None:
+    def native(version: str) -> list[Result]:
+        return [
+            replace(r, environment={"zlib": version}, details={"zlib": 1.0})
+            if r.backend == "native"
+            else r
+            for r in machine(1.0)
+        ]
+
+    reference = reference_from_dict(build_reference(native("1.3.2"), snapshot(), []))
+    d = tmp_path / "results"
+    d.mkdir()
+    write_export(export(native("1.3.1.zlib-ng"), "Fedora", reference), d / "fedora.json")
+    write_export(export(native("1.3.1"), "Arch", reference), d / "arch.json")
+    build_site(d, tmp_path / "_site", reference, generated=NOW)
+    pages = tmp_path / "_site" / "machines"
+    assert "1.3.1.zlib-ng" in (pages / "fedora.html").read_text(encoding="utf-8")
+    assert "sur la référence" not in (pages / "arch.html").read_text(encoding="utf-8")
 
 
 def test_not_found_page_uses_the_base_url(tmp_path) -> None:

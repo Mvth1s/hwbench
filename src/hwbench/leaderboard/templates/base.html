@@ -6,8 +6,9 @@
 <meta name="color-scheme" content="light dark">
 {% if preview or noindex %}<meta name="robots" content="noindex, nofollow">
 {% endif %}<title>{% if preview %}{{ t.preview.title_prefix }}{% endif %}{{ title }} · {{ t.site.title_suffix }}</title>
-<meta name="description" content="{{ t.site.description }}">
-<link rel="icon" href="{{ assets }}favicon.svg" type="image/svg+xml">
+<meta name="description" content="{{ description }}">
+{% if canonical is not none and not preview %}<link rel="canonical" href="{{ canonical }}">
+{% endif %}<link rel="icon" href="{{ assets }}favicon.svg" type="image/svg+xml">
 <link rel="preload" href="{{ assets }}fonts/SchibstedGrotesk-400_700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ assets }}hwbench.css">
 <script>document.documentElement.classList.add("js");try{var m=localStorage.getItem("hwbench.theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}</script>
