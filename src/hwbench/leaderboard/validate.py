@@ -6,6 +6,7 @@ Un fichier est accepté s'il :
 - ne contient aucun identifiant : privacy.scrub ne doit rien masquer (idempotent) ;
 - a été noté contre la référence actuelle du paquet (même empreinte), non forcée ;
 - n'utilise que des benchs connus, à la version actuelle de leur protocole ;
+- a des mesures plausibles : finies, positives, sous MAX_POINTS une fois converties en points ;
 - a des points cohérents avec ses résultats bruts (pas de points retouchés à la main).
 Les résultats restent déclaratifs : rien ne garantit qu'ils ont été mesurés honnêtement.
 """
@@ -24,16 +25,20 @@ from hwbench import privacy
 from hwbench.benchmarks.base import benchmark_classes
 from hwbench.export import ExportError, MachineExport, from_dict
 from hwbench.scoring import (
+    REFERENCE_POINTS,
     BackendScore,
     CategoryScore,
     CombinedScore,
     Reference,
+    normalize,
     score_results,
 )
 
 FILENAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\.json$")
 MAX_BYTES = 512 * 1024
 RESULTS_DIR = "results"
+# 100 fois la machine de référence : aucune machine réelle n'en approche
+MAX_POINTS = 100 * REFERENCE_POINTS
 
 
 def current_versions() -> dict[str, str]:
@@ -89,6 +94,24 @@ def _fmt(points: object) -> str:
     if points is _ABSENT:
         return "absent"
     return "non comparable" if points is None else f"{points:.3f}"
+
+
+def _value_problems(export: MachineExport, reference: Reference) -> list[str]:
+    """Mesures impossibles, à refuser avant tout calcul : le score combiné prend un logarithme."""
+    problems = []
+    for r in export.results:
+        measures = (r.value, r.stdev, *r.runs, r.burst, *r.details.values())
+        if not all(0 <= m < math.inf for m in measures):
+            problems.append(f"{r.name} : mesure négative ou non finie")
+        elif r.value == 0:
+            problems.append(f"{r.name} : valeur nulle")
+        elif (points := normalize(r, reference).points) is not None and not (
+            0 < points <= MAX_POINTS
+        ):
+            problems.append(
+                f"{r.name} : {points:.3g} points, hors limites (maximum {MAX_POINTS:.0f})"
+            )
+    return problems
 
 
 def _points_problems(export: MachineExport, reference: Reference) -> list[str]:
@@ -157,6 +180,8 @@ def validate_payload(
                 f"{r.name} : protocole v{r.version}, la version actuelle est "
                 f"v{versions[r.name]} (relancer avec la dernière version de hwbench)"
             )
+    if impossible := _value_problems(export, reference):
+        return problems + impossible
     if export.reference is not None and export.reference.digest == reference.digest:
         problems += _points_problems(export, reference)
     return problems
@@ -201,14 +226,25 @@ def _no_constant(name: str) -> Any:
     raise ValueError(f"valeur non standard en JSON : {name}")
 
 
+def _finite_number(text: str) -> int | float:
+    number = float(text)
+    if not math.isfinite(number):  # « 1e999 » devient inf sans passer par parse_constant
+        raise ValueError(f"nombre hors limites : {text[:20]}")
+    return int(text) if text.lstrip("-").isdigit() else number
+
+
 def strict_json(data: bytes) -> Any:
-    """JSON strict : clés dupliquées et NaN/Infinity refusés.
+    """JSON strict : clés dupliquées, NaN/Infinity et nombres hors limites refusés.
 
     Python ne garde que la dernière occurrence d'une clé dupliquée : un identifiant placé dans
     la première échapperait au contrôle tout en restant dans le fichier publié.
     """
     return json.loads(
-        data.decode("utf-8"), object_pairs_hook=_no_duplicate_keys, parse_constant=_no_constant
+        data.decode("utf-8"),
+        object_pairs_hook=_no_duplicate_keys,
+        parse_constant=_no_constant,
+        parse_float=_finite_number,
+        parse_int=_finite_number,
     )
 
 
